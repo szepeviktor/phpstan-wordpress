@@ -64,6 +64,14 @@ parameters:
         - inc/
 ```
 
+To allow action callbacks registered with `add_action()` to return a value (while still checking `$accepted_args` and filter return types):
+
+```neon
+parameters:
+    phpstanWP:
+        checkActionReturnType: false
+```
+
 For more details, visit the [PHPStan Config Reference](https://phpstan.org/config-reference).
 
 :bulb: Use the Composer autoloader or a [custom autoloader](https://github.com/szepeviktor/debian-server-tools/blob/master/webserver/wp-install/wordpress-autoloader.php)!
