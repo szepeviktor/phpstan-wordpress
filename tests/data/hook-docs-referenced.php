@@ -40,3 +40,16 @@ apply_filters("edit_item_{$referencedType}", 'value', 1);
 // Wrong parameter type against the dynamic action (must not match the filter).
 /** This action is documented in tests/data/hook-docs-canonical.php */
 do_action("edit_item_{$referencedType}", 1, 'not-an-object');
+
+// Non-constant string parameter exercises matchPatternHook() separation.
+function testDynamicPatternSeparation(string $dynamicType): void
+{
+    /** This action is documented in tests/data/hook-docs-canonical.php */
+    do_action("edit_item_{$dynamicType}", 1, new \stdClass());
+
+    /** This filter is documented in tests/data/hook-docs-canonical.php */
+    apply_filters("edit_item_{$dynamicType}", 'value', 1);
+
+    /** This action is documented in tests/data/hook-docs-canonical.php */
+    do_action("edit_item_{$dynamicType}", 1, 'not-an-object');
+}
