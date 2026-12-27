@@ -11,6 +11,10 @@ use function PHPStan\Testing\assertType;
 $value = apply_filters('referenced_literal_filter', 123, 1);
 assertType('string', $value);
 
+/** This filter is documented in /tests/data/hook-docs-canonical.php */
+$value = apply_filters('referenced_literal_filter', 123, 1);
+assertType('string', $value);
+
 /** This filter is documented in hook-docs-canonical.php */
 $value = apply_filters('referenced_literal_filter', 123, 1);
 assertType('string', $value);
@@ -32,9 +36,38 @@ assertType('list<string>', $templates);
 $enabled = apply_filters('prefix_bar', false);
 assertType('bool', $enabled);
 
+// Empty dynamic fragment matches canonical hook 'prefix_' . $part.
+/** This filter is documented in tests/data/hook-docs-canonical.php */
+$enabledEmptySuffix = apply_filters('prefix_', false);
+assertType('bool', $enabledEmptySuffix);
+
 /** This filter is documented in tests/data/hook-docs-canonical.php */
 $item = apply_filters('referenced_class_filter', null);
 assertType('stdClass', $item);
+
+// Referenced canonical hook inside a class method preserves `self` context.
+/** This filter is documented in tests/data/hook-docs-canonical.php */
+$owner = apply_filters('canonical_self_filter', null);
+assertType('SzepeViktor\PHPStan\WordPress\Tests\CanonicalHookOwner', $owner);
+
+// Known constant string in dynamic hook name resolves to the exact canonical hook.
+$knownKind = 'user';
+/** This filter is documented in tests/data/hook-docs-canonical.php */
+$userResult = apply_filters("{$knownKind}_result", null);
+assertType('int', $userResult);
+
+// Ambiguous dynamic hook name matching multiple literal hooks with different types stays mixed.
+function testAmbiguousDynamicReference(string $kind): void
+{
+    /** This filter is documented in tests/data/hook-docs-canonical.php */
+    $ambiguous = apply_filters("{$kind}_result", null);
+    assertType('mixed', $ambiguous);
+}
+
+// Root-relative path starting with `/` resolves only beneath rootDirectory, not beneath a nearer directory.
+/** This filter is documented in /hook-docs-canonical.php */
+$notAtRoot = apply_filters('referenced_literal_filter', 'test', 1);
+assertType('mixed', $notAtRoot);
 
 // Unanchored dynamic hook "{$first}_{$second}" must not match unrelated hook names.
 /** This filter is documented in tests/data/hook-docs-canonical.php */

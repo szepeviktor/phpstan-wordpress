@@ -18,7 +18,6 @@ use PhpParser\Node\InterpolatedStringPart;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\InterpolatedString;
 use PhpParser\Node\Scalar\String_;
-use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\ParserFactory;
 use PHPStan\Analyser\DependencyTracker;
@@ -47,8 +46,12 @@ class HookDocBlock
 
     /**
      * @var array<string, array{
-     *     exact: array<string, string>,
-     *     patterns: list<array{regex: non-falsy-string, literal: non-empty-string, text: string}>
+     *     exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *     patterns: list<array{
+     *         regex: non-falsy-string,
+     *         literal: non-empty-string,
+     *         entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *     }>
      * }>
      */
     private array $fileHookDocs = [];
@@ -109,7 +112,7 @@ class HookDocBlock
         string $referencePath,
         Scope $scope
     ): ?ResolvedPhpDocBlock {
-        $matcher = self::getHookNameMatcher($functionCall);
+        $matcher = self::getHookNameMatcher($functionCall, $scope);
         if ($matcher === null) {
             return null;
         }
@@ -119,14 +122,26 @@ class HookDocBlock
             return null;
         }
 
-        $docText = $this->findHookDoc($targetFile, $matcher);
-        if ($docText === null) {
+        $docEntry = $this->findHookDoc($targetFile, $matcher);
+        if ($docEntry === null) {
             return null;
         }
 
-        $resolved = $this->fileTypeMapper->getResolvedPhpDoc($targetFile, null, null, null, $docText);
-        if ($resolved->getPhpDocNodes() === [] && trim($docText) !== '') {
-            return $this->fileTypeMapper->getResolvedPhpDoc(null, null, null, null, $docText);
+        $resolved = $this->fileTypeMapper->getResolvedPhpDoc(
+            $targetFile,
+            $docEntry['class'],
+            $docEntry['trait'],
+            $docEntry['function'],
+            $docEntry['text']
+        );
+        if ($resolved->getPhpDocNodes() === [] && trim($docEntry['text']) !== '') {
+            return $this->fileTypeMapper->getResolvedPhpDoc(
+                null,
+                $docEntry['class'],
+                $docEntry['trait'],
+                $docEntry['function'],
+                $docEntry['text']
+            );
         }
 
         return $resolved;
@@ -134,8 +149,9 @@ class HookDocBlock
 
     /**
      * @param array{kind: 'literal'|'pattern', value: string, literal: string} $matcher
+     * @return array{text: string, class: string|null, trait: string|null, function: string|null}|null
      */
-    private function findHookDoc(string $file, array $matcher): ?string
+    private function findHookDoc(string $file, array $matcher): ?array
     {
         $docs = $this->getHookDocs($file);
 
@@ -148,11 +164,16 @@ class HookDocBlock
 
     /**
      * @param array{
-     *     exact: array<string, string>,
-     *     patterns: list<array{regex: non-falsy-string, literal: non-empty-string, text: string}>
+     *     exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *     patterns: list<array{
+     *         regex: non-falsy-string,
+     *         literal: non-empty-string,
+     *         entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *     }>
      * } $docs
+     * @return array{text: string, class: string|null, trait: string|null, function: string|null}|null
      */
-    private static function matchLiteralHook(array $docs, string $name): ?string
+    private static function matchLiteralHook(array $docs, string $name): ?array
     {
         if (isset($docs['exact'][$name])) {
             return $docs['exact'][$name];
@@ -160,10 +181,11 @@ class HookDocBlock
 
         $best = null;
         $anchorLen = -1;
+        $ambiguous = false;
         foreach ($docs['patterns'] as $pattern) {
             $literalLen = strlen($pattern['literal']);
 
-            if ($literalLen <= $anchorLen || ! self::isAnchorableLiteral($pattern['literal'])) {
+            if ($literalLen < $anchorLen || ! self::isAnchorableLiteral($pattern['literal'])) {
                 continue;
             }
 
@@ -171,24 +193,35 @@ class HookDocBlock
                 continue;
             }
 
-            $best = $pattern['text'];
+            if ($literalLen === $anchorLen) {
+                $ambiguous = true;
+                continue;
+            }
+
+            $best = $pattern['entry'];
             $anchorLen = $literalLen;
+            $ambiguous = false;
         }
 
-        return $best;
+        return $ambiguous ? null : $best;
     }
 
     /**
      * @param array{
-     *     exact: array<string, string>,
-     *     patterns: list<array{regex: non-falsy-string, literal: non-empty-string, text: string}>
+     *     exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *     patterns: list<array{
+     *         regex: non-falsy-string,
+     *         literal: non-empty-string,
+     *         entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *     }>
      * } $docs
+     * @return array{text: string, class: string|null, trait: string|null, function: string|null}|null
      */
-    private static function matchPatternHook(array $docs, string $regex, string $literal): ?string
+    private static function matchPatternHook(array $docs, string $regex, string $literal): ?array
     {
         foreach ($docs['patterns'] as $pattern) {
             if ($pattern['regex'] === $regex) {
-                return $pattern['text'];
+                return $pattern['entry'];
             }
         }
 
@@ -196,19 +229,26 @@ class HookDocBlock
             return null;
         }
 
-        foreach ($docs['exact'] as $name => $text) {
-            if (preg_match($regex, $name) === 1) {
-                return $text;
+        $matches = [];
+        foreach ($docs['exact'] as $name => $entry) {
+            if (preg_match($regex, $name) !== 1) {
+                continue;
             }
+
+            $matches[] = $entry;
         }
 
-        return null;
+        return count($matches) === 1 ? $matches[0] : null;
     }
 
     /**
      * @return array{
-     *     exact: array<string, string>,
-     *     patterns: list<array{regex: non-falsy-string, literal: non-empty-string, text: string}>
+     *     exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *     patterns: list<array{
+     *         regex: non-falsy-string,
+     *         literal: non-empty-string,
+     *         entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *     }>
      * }
      */
     private function getHookDocs(string $file): array
@@ -222,8 +262,12 @@ class HookDocBlock
 
     /**
      * @return array{
-     *     exact: array<string, string>,
-     *     patterns: list<array{regex: non-falsy-string, literal: non-empty-string, text: string}>
+     *     exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *     patterns: list<array{
+     *         regex: non-falsy-string,
+     *         literal: non-empty-string,
+     *         entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *     }>
      * }
      */
     private static function loadHookDocs(string $file): array
@@ -255,64 +299,69 @@ class HookDocBlock
             return $empty;
         }
 
+        $collector = new HookDocsCollectorVisitor();
         $traverser = new NodeTraverser();
         $traverser->addVisitor(new HookDocsVisitor());
-        $stmts = $traverser->traverse($stmts);
+        $traverser->addVisitor($collector);
+        $traverser->traverse($stmts);
 
-        return self::collectHookDocs($stmts);
+        return $collector->getDocs();
     }
 
     /**
-     * @param array<\PhpParser\Node> $stmts
+     * @internal
+     *
+     * @param array{class: string|null, trait: string|null, function: string|null} $context
      * @return array{
-     *     exact: array<string, string>,
-     *     patterns: list<array{regex: non-falsy-string, literal: non-empty-string, text: string}>
-     * }
+     *     kind: 'exact',
+     *     key: string,
+     *     entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     * }|array{
+     *     kind: 'pattern',
+     *     regex: non-falsy-string,
+     *     literal: non-empty-string,
+     *     entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     * }|null
      */
-    private static function collectHookDocs(array $stmts): array
+    public static function extractCanonicalHookCall(FuncCall $call, array $context): ?array
     {
-        $docs = [
-            'exact' => [],
-            'patterns' => [],
+        if (! ($call->name instanceof Name) || ! in_array($call->name->toString(), self::HOOK_FUNCTIONS, true)) {
+            return null;
+        }
+
+        $args = $call->getArgs();
+        $doc = self::getNullableNodeComment($call);
+        if (! isset($args[0]) || $doc === null || preg_match(self::REFERENCE_PATTERN, $doc->getText()) === 1) {
+            return null;
+        }
+
+        $entry = [
+            'text' => $doc->getText(),
+            'class' => $context['class'],
+            'trait' => $context['trait'],
+            'function' => $context['function'],
         ];
-        $seen = [];
-        $calls = (new NodeFinder())->findInstanceOf($stmts, FuncCall::class);
 
-        foreach ($calls as $call) {
-            if (! ($call->name instanceof Name)) {
-                continue;
-            }
-
-            if (! in_array($call->name->toString(), self::HOOK_FUNCTIONS, true)) {
-                continue;
-            }
-
-            $args = $call->getArgs();
-            $doc = self::getNullableNodeComment($call);
-            if (! isset($args[0]) || $doc === null || preg_match(self::REFERENCE_PATTERN, $doc->getText()) === 1) {
-                continue;
-            }
-
-            $nameExpr = $args[0]->value;
-            if ($nameExpr instanceof String_) {
-                $docs['exact'][$nameExpr->value] ??= $doc->getText();
-                continue;
-            }
-
-            $pattern = self::buildHookNamePattern($nameExpr);
-            if ($pattern === null || isset($seen[$pattern['regex']])) {
-                continue;
-            }
-
-            $seen[$pattern['regex']] = true;
-            $docs['patterns'][] = [
-                'regex' => $pattern['regex'],
-                'literal' => $pattern['literal'],
-                'text' => $doc->getText(),
+        $nameExpr = $args[0]->value;
+        if ($nameExpr instanceof String_) {
+            return [
+                'kind' => 'exact',
+                'key' => $nameExpr->value,
+                'entry' => $entry,
             ];
         }
 
-        return $docs;
+        $pattern = self::buildHookNamePattern($nameExpr);
+        if ($pattern === null) {
+            return null;
+        }
+
+        return [
+            'kind' => 'pattern',
+            'regex' => $pattern['regex'],
+            'literal' => $pattern['literal'],
+            'entry' => $entry,
+        ];
     }
 
     /**
@@ -359,7 +408,7 @@ class HookDocBlock
             return self::interpolatedStringRegexParts($expr);
         }
 
-        return ['.+', ''];
+        return ['.*', ''];
     }
 
     /**
@@ -375,7 +424,7 @@ class HookDocBlock
                 $fragment = sprintf('%s%s', $fragment, preg_quote($part->value, '#'));
                 $literal = sprintf('%s%s', $literal, $part->value);
             } else {
-                $fragment = sprintf('%s.+', $fragment);
+                $fragment = sprintf('%s.*', $fragment);
             }
         }
 
@@ -388,12 +437,19 @@ class HookDocBlock
             return null;
         }
 
-        $referencePath = ltrim(str_replace('\\', '/', $referencePath), '/');
+        $normalizedRef = str_replace('\\', '/', $referencePath);
+        $isRootRelative = strpos($normalizedRef, '/') === 0;
+        $relativeRef = ltrim($normalizedRef, '/');
+
+        if ($isRootRelative) {
+            return $this->resolveWithinRoot(sprintf('%s/%s', $this->rootDirectory, $relativeRef), $scope);
+        }
+
         $dir = str_replace('\\', '/', dirname($currentFile));
         $rootPrefix = sprintf('%s/', $this->rootDirectory);
 
         while ($dir === $this->rootDirectory || strpos($dir, $rootPrefix) === 0) {
-            $target = $this->resolveWithinRoot(sprintf('%s/%s', $dir, $referencePath), $scope);
+            $target = $this->resolveWithinRoot(sprintf('%s/%s', $dir, $relativeRef), $scope);
             if ($target !== null) {
                 return $target;
             }
@@ -405,7 +461,7 @@ class HookDocBlock
             $dir = dirname($dir);
         }
 
-        return $this->resolveWithinRoot(sprintf('%s/%s', $this->rootDirectory, $referencePath), $scope);
+        return $this->resolveWithinRoot(sprintf('%s/%s', $this->rootDirectory, $relativeRef), $scope);
     }
 
     private function resolveWithinRoot(string $candidate, Scope $scope): ?string
@@ -432,7 +488,7 @@ class HookDocBlock
     /**
      * @return array{kind: 'literal'|'pattern', value: string, literal: string}|null
      */
-    private static function getHookNameMatcher(FuncCall $call): ?array
+    private static function getHookNameMatcher(FuncCall $call, Scope $scope): ?array
     {
         $args = $call->getArgs();
         if (! isset($args[0])) {
@@ -446,6 +502,16 @@ class HookDocBlock
                 'kind' => 'literal',
                 'value' => $expr->value,
                 'literal' => $expr->value,
+            ];
+        }
+
+        $constantStrings = $scope->getType($expr)->getConstantStrings();
+        if (count($constantStrings) === 1) {
+            $hookName = $constantStrings[0]->getValue();
+            return [
+                'kind' => 'literal',
+                'value' => $hookName,
+                'literal' => $hookName,
             ];
         }
 

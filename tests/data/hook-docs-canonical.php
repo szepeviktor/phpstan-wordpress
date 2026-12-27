@@ -50,9 +50,34 @@ apply_filters("{$first}_{$second}", 1);
 apply_filters('referenced_class_filter', new stdClass());
 
 /**
+ * Canonical literal filters sharing a common suffix for ambiguity testing.
+ *
+ * @param string $result Post result.
+ */
+apply_filters('post_result', 'ok');
+
+/**
+ * @param int $result User result.
+ */
+apply_filters('user_result', 1);
+
+/**
  * Canonical literal action.
  *
  * @param string $name Action name.
  * @param int    $id   Item ID.
  */
 do_action('referenced_literal_action', 'save', 42);
+
+class CanonicalHookOwner
+{
+    public function trigger(): void
+    {
+        /**
+         * Canonical filter inside a class method using self.
+         *
+         * @param self $instance Owning instance.
+         */
+        apply_filters('canonical_self_filter', $this);
+    }
+}
