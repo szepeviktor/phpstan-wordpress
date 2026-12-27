@@ -111,3 +111,21 @@ trait CanonicalHookTrait
         apply_filters('canonical_trait_self_filter', $this);
     }
 }
+
+$field = 'title';
+/**
+ * Canonical dynamic filter sharing a pattern with an action below.
+ *
+ * @param string $value   Field value.
+ * @param int    $item_id Item ID.
+ */
+apply_filters("edit_item_{$field}", 'value', 1);
+
+$itemType = 'post';
+/**
+ * Canonical dynamic action sharing a pattern with the filter above.
+ *
+ * @param int      $item_id Item ID.
+ * @param stdClass $item    Item object.
+ */
+do_action("edit_item_{$itemType}", 1, new stdClass());
