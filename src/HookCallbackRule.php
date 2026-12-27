@@ -47,9 +47,14 @@ class HookCallbackRule implements \PHPStan\Rules\Rule
 
     private ReflectionProvider $reflectionProvider;
 
-    public function __construct(ReflectionProvider $reflectionProvider)
-    {
+    private bool $checkActionReturnType;
+
+    public function __construct(
+        ReflectionProvider $reflectionProvider,
+        bool $checkActionReturnType = true
+    ) {
         $this->reflectionProvider = $reflectionProvider;
+        $this->checkActionReturnType = $checkActionReturnType;
     }
 
     public function getNodeType(): string
@@ -97,7 +102,9 @@ class HookCallbackRule implements \PHPStan\Rules\Rule
         );
 
         if ($node->name->toString() === 'add_action') {
-            $this->validateActionReturnType($callbackAcceptor->getReturnType());
+            if ($this->checkActionReturnType) {
+                $this->validateActionReturnType($callbackAcceptor->getReturnType());
+            }
         } else {
             $this->validateFilterReturnType($callbackAcceptor->getReturnType());
         }

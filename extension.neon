@@ -49,11 +49,22 @@ services:
         class: SzepeViktor\PHPStan\WordPress\AssertWpErrorTypeSpecifyingExtension
         tags:
             - phpstan.typeSpecifier.methodTypeSpecifyingExtension
+    -
+        class: SzepeViktor\PHPStan\WordPress\HookCallbackRule
+        arguments:
+            checkActionReturnType: %phpstanWP.checkActionReturnType%
+        tags:
+            - phpstan.rules.rule
 rules:
-    - SzepeViktor\PHPStan\WordPress\HookCallbackRule
     - SzepeViktor\PHPStan\WordPress\HookDocsRule
     - SzepeViktor\PHPStan\WordPress\WpConstantFetchRule
+parametersSchema:
+    phpstanWP: structure([
+        checkActionReturnType: bool()
+    ])
 parameters:
+    phpstanWP:
+        checkActionReturnType: true
     bootstrapFiles:
         - ../../php-stubs/wordpress-stubs/wordpress-stubs.php
         - bootstrap.php
