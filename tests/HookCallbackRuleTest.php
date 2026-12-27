@@ -74,6 +74,44 @@ class HookCallbackRuleTest extends \PHPStan\Testing\RuleTestCase
         );
     }
 
+    public function testErrorIdentifiers(): void
+    {
+        $errors = $this->gatherAnalyserErrors([__DIR__ . '/data/hook-callback.php']);
+        $actual = array_map(
+            static function (\PHPStan\Analyser\Error $error): array {
+                return [$error->getLine(), $error->getIdentifier()];
+            },
+            $errors
+        );
+
+        self::assertSame(
+            [
+                [17, 'phpstanWP.hookCallback.filterReturnMissing'],
+                [18, 'phpstanWP.hookCallback.filterReturnMissing'],
+                [21, 'phpstanWP.hookCallback.acceptedArgs'],
+                [26, 'phpstanWP.hookCallback.acceptedArgs'],
+                [31, 'phpstanWP.hookCallback.acceptedArgs'],
+                [36, 'phpstanWP.hookCallback.acceptedArgs'],
+                [41, 'phpstanWP.hookCallback.acceptedArgs'],
+                [46, 'phpstanWP.hookCallback.acceptedArgs'],
+                [51, 'phpstanWP.hookCallback.actionReturnValue'],
+                [54, 'phpstanWP.hookCallback.actionReturnValue'],
+                [61, 'phpstanWP.hookCallback.filterReturnMissing'],
+                [64, 'phpstanWP.hookCallback.actionReturnValue'],
+                [67, 'phpstanWP.hookCallback.actionReturnValue'],
+                [70, 'phpstanWP.hookCallback.acceptedArgs'],
+                [73, 'phpstanWP.hookCallback.acceptedArgs'],
+                [78, 'phpstanWP.hookCallback.acceptedArgs'],
+                [83, 'phpstanWP.hookCallback.actionReturnValue'],
+                [86, 'phpstanWP.hookCallback.acceptedArgs'],
+                [89, 'phpstanWP.hookCallback.actionReturnValue'],
+                [92, 'phpstanWP.hookCallback.actionReturnValue'],
+                [95, 'phpstanWP.hookCallback.actionReturnValue'],
+            ],
+            $actual
+        );
+    }
+
     public static function getAdditionalConfigFiles(): array
     {
         return [dirname(__DIR__) . '/vendor/szepeviktor/phpstan-wordpress/extension.neon'];

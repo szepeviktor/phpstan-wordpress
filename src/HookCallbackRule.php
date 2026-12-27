@@ -47,9 +47,14 @@ class HookCallbackRule implements \PHPStan\Rules\Rule
 
     private ReflectionProvider $reflectionProvider;
 
-    public function __construct(ReflectionProvider $reflectionProvider)
-    {
+    private bool $checkActionReturnType;
+
+    public function __construct(
+        ReflectionProvider $reflectionProvider,
+        bool $checkActionReturnType = true
+    ) {
         $this->reflectionProvider = $reflectionProvider;
+        $this->checkActionReturnType = $checkActionReturnType;
     }
 
     public function getNodeType(): string
@@ -97,7 +102,9 @@ class HookCallbackRule implements \PHPStan\Rules\Rule
         );
 
         if ($node->name->toString() === 'add_action') {
-            $this->validateActionReturnType($callbackAcceptor->getReturnType());
+            if ($this->checkActionReturnType) {
+                $this->validateActionReturnType($callbackAcceptor->getReturnType());
+            }
         } else {
             $this->validateFilterReturnType($callbackAcceptor->getReturnType());
         }
@@ -163,7 +170,7 @@ class HookCallbackRule implements \PHPStan\Rules\Rule
                 $acceptedArgs,
                 $callbackAcceptor
             )
-        )->identifier('arguments.count')->build();
+        )->identifier('phpstanWP.hookCallback.acceptedArgs')->build();
     }
 
     protected static function buildParameterCountMessage(int $minArgs, int $maxArgs, int $acceptedArgs, ParametersAcceptor $callbackAcceptor): string
@@ -211,7 +218,7 @@ class HookCallbackRule implements \PHPStan\Rules\Rule
                 'Action callback returns %s but should not return anything.',
                 $returnType->describe(VerbosityLevel::getRecommendedLevelByType($returnType))
             )
-        )->identifier('return.void')->build();
+        )->identifier('phpstanWP.hookCallback.actionReturnValue')->build();
     }
 
     protected function validateFilterReturnType(Type $returnType): void
@@ -226,7 +233,7 @@ class HookCallbackRule implements \PHPStan\Rules\Rule
 
         $this->errors[] = RuleErrorBuilder::message(
             'Filter callback return statement is missing.'
-        )->identifier('return.missing')->build();
+        )->identifier('phpstanWP.hookCallback.filterReturnMissing')->build();
     }
 
     protected function isExplicitNever(Type $type): bool
