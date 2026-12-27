@@ -1,6 +1,8 @@
 services:
     -
         class: SzepeViktor\PHPStan\WordPress\HookDocBlock
+        arguments:
+            rootDirectory: %currentWorkingDirectory%
     -
         class: SzepeViktor\PHPStan\WordPress\ApplyFiltersDynamicFunctionReturnTypeExtension
         tags:
