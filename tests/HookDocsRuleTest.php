@@ -110,6 +110,25 @@ class HookDocsRuleTest extends \PHPStan\Testing\RuleTestCase
         );
     }
 
+    public function testReferencedDocBlocks(): void
+    {
+        $this->analyse(
+            [
+                __DIR__ . '/data/hook-docs-referenced.php',
+            ],
+            [
+                [
+                    '@param string $value does not accept actual type of parameter: 123.',
+                    19,
+                ],
+                [
+                    'Expected 1 @param tags, found 2.',
+                    23,
+                ],
+            ]
+        );
+    }
+
     public static function getAdditionalConfigFiles(): array
     {
         return [dirname(__DIR__) . '/vendor/szepeviktor/phpstan-wordpress/extension.neon'];
