@@ -138,7 +138,7 @@ class HookDocsRule implements \PHPStan\Rules\Rule
                 $numberOfParams,
                 $numberOfParamTagStrings
             )
-        )->identifier('paramTag.count')->build();
+        )->identifier('phpstanWP.hookDocs.paramCount')->build();
     }
 
     /**
@@ -174,7 +174,7 @@ class HookDocsRule implements \PHPStan\Rules\Rule
             $namedThis === true
                 ? '@param tag must not be named $this. Choose a descriptive alias, for example $instance.'
                 : 'One or more @param tags has an invalid name or invalid syntax.'
-        )->identifier('phpDoc.parseError')->build();
+        )->identifier('phpstanWP.hookDocs.invalidParamTag')->build();
     }
 
     /**
@@ -208,6 +208,6 @@ class HookDocsRule implements \PHPStan\Rules\Rule
                 $paramName,
                 $paramType->describe($paramVerbosityLevel)
             )
-        )->identifier('parameter.phpDocType')->build();
+        )->identifier('phpstanWP.hookDocs.paramType')->build();
     }
 }
