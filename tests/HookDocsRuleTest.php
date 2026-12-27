@@ -82,6 +82,34 @@ class HookDocsRuleTest extends \PHPStan\Testing\RuleTestCase
         );
     }
 
+    public function testErrorIdentifiers(): void
+    {
+        $errors = $this->gatherAnalyserErrors([__DIR__ . '/data/hook-docs.php']);
+        $actual = array_map(
+            static function (\PHPStan\Analyser\Error $error): array {
+                return [$error->getLine(), $error->getIdentifier()];
+            },
+            $errors
+        );
+
+        self::assertSame(
+            [
+                [19, 'phpstanWP.hookDocs.paramCount'],
+                [28, 'phpstanWP.hookDocs.paramCount'],
+                [40, 'phpstanWP.hookDocs.paramType'],
+                [50, 'phpstanWP.hookDocs.paramType'],
+                [79, 'phpstanWP.hookDocs.invalidParamTag'],
+                [94, 'phpstanWP.hookDocs.paramCount'],
+                [131, 'phpstanWP.hookDocs.paramType'],
+                [152, 'phpstanWP.hookDocs.paramType'],
+                [167, 'phpstanWP.hookDocs.invalidParamTag'],
+                [203, 'phpstanWP.hookDocs.invalidParamTag'],
+                [214, 'phpstanWP.hookDocs.paramCount'],
+            ],
+            $actual
+        );
+    }
+
     public static function getAdditionalConfigFiles(): array
     {
         return [dirname(__DIR__) . '/vendor/szepeviktor/phpstan-wordpress/extension.neon'];

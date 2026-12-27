@@ -170,7 +170,7 @@ class HookCallbackRule implements \PHPStan\Rules\Rule
                 $acceptedArgs,
                 $callbackAcceptor
             )
-        )->identifier('arguments.count')->build();
+        )->identifier('phpstanWP.hookCallback.acceptedArgs')->build();
     }
 
     protected static function buildParameterCountMessage(int $minArgs, int $maxArgs, int $acceptedArgs, ParametersAcceptor $callbackAcceptor): string
@@ -218,7 +218,7 @@ class HookCallbackRule implements \PHPStan\Rules\Rule
                 'Action callback returns %s but should not return anything.',
                 $returnType->describe(VerbosityLevel::getRecommendedLevelByType($returnType))
             )
-        )->identifier('return.void')->build();
+        )->identifier('phpstanWP.hookCallback.actionReturnValue')->build();
     }
 
     protected function validateFilterReturnType(Type $returnType): void
@@ -233,7 +233,7 @@ class HookCallbackRule implements \PHPStan\Rules\Rule
 
         $this->errors[] = RuleErrorBuilder::message(
             'Filter callback return statement is missing.'
-        )->identifier('return.missing')->build();
+        )->identifier('phpstanWP.hookCallback.filterReturnMissing')->build();
     }
 
     protected function isExplicitNever(Type $type): bool
