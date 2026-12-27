@@ -147,19 +147,23 @@ function wpSlashOtherTypes(
  *
  * @phpstan-type SlashBlock array{name: "it's"|null, attrs: SlashValue, inner: list<SlashBlock>}
  * @phpstan-type SlashValue int|"it's"|array<int, SlashValue>
- *
- * @param SlashBlock $block
  */
-function wpSlashRecursive(array $block): void
+class WpSlashRecursiveTest
 {
-    $slashed = wp_slash($block);
-    assertType("'it\\\\\'s'|null", $slashed['name']);
-    assertType("'it\\\\\'s'|null", $slashed['inner'][0]['inner'][0]['inner'][0]['name']);
-    if (is_string($slashed['attrs'])) {
-        assertType("'it\\\\\'s'", $slashed['attrs']);
-    }
-    if (is_array($slashed['attrs']) && is_string($slashed['attrs'][0])) {
-        assertType("'it\\\\\'s'", $slashed['attrs'][0]);
+    /**
+     * @param SlashBlock $block
+     */
+    public function testRecursive(array $block): void
+    {
+        $slashed = wp_slash($block);
+        assertType("'it\\\\\'s'|null", $slashed['name']);
+        assertType("'it\\\\\'s'|null", $slashed['inner'][0]['inner'][0]['inner'][0]['name']);
+        if (is_string($slashed['attrs'])) {
+            assertType("'it\\\\\'s'", $slashed['attrs']);
+        }
+        if (is_array($slashed['attrs']) && is_string($slashed['attrs'][0])) {
+            assertType("'it\\\\\'s'", $slashed['attrs'][0]);
+        }
     }
 }
 
