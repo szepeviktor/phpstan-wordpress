@@ -83,7 +83,12 @@ final class HookDocsCollectorVisitor extends NodeVisitorAbstract
             return null;
         }
 
-        if ($node instanceof Function_ || $node instanceof ClassMethod) {
+        if ($node instanceof Function_) {
+            $this->functionStack[] = $this->qualifyName($node->name->toString());
+            return null;
+        }
+
+        if ($node instanceof ClassMethod) {
             $this->functionStack[] = $node->name->toString();
             return null;
         }

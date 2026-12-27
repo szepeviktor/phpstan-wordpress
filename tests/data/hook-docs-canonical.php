@@ -81,3 +81,13 @@ class CanonicalHookOwner
         apply_filters('canonical_self_filter', $this);
     }
 }
+
+function triggerNamespacedCanonicalHook(CanonicalHookOwner $owner): void
+{
+    /**
+     * Canonical filter inside a namespaced function referencing a same-namespace class.
+     *
+     * @param CanonicalHookOwner $owner Owning instance.
+     */
+    apply_filters('canonical_namespaced_function_filter', $owner);
+}

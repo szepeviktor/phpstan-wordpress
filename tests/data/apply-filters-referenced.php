@@ -50,6 +50,11 @@ assertType('stdClass', $item);
 $owner = apply_filters('canonical_self_filter', null);
 assertType('SzepeViktor\PHPStan\WordPress\Tests\CanonicalHookOwner', $owner);
 
+// Referenced canonical hook inside a namespaced function preserves namespace context.
+/** This filter is documented in tests/data/hook-docs-canonical.php */
+$fromFunction = apply_filters('canonical_namespaced_function_filter', null);
+assertType('SzepeViktor\PHPStan\WordPress\Tests\CanonicalHookOwner', $fromFunction);
+
 // Known constant string in dynamic hook name resolves to the exact canonical hook.
 $knownKind = 'user';
 /** This filter is documented in tests/data/hook-docs-canonical.php */
