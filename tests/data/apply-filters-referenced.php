@@ -55,6 +55,24 @@ assertType('SzepeViktor\PHPStan\WordPress\Tests\CanonicalHookOwner', $owner);
 $fromFunction = apply_filters('canonical_namespaced_function_filter', null);
 assertType('SzepeViktor\PHPStan\WordPress\Tests\CanonicalHookOwner', $fromFunction);
 
+// Referenced canonical hook inside a trait resolves without throwing when called outside a class.
+/** This filter is documented in tests/data/hook-docs-canonical.php */
+$fromTrait = apply_filters('canonical_trait_filter', 123);
+assertType('string', $fromTrait);
+
+// Referenced canonical hook inside a trait resolves `self` when called inside a class using the trait.
+class CanonicalHookTraitUser
+{
+    use CanonicalHookTrait;
+
+    public function run(): void
+    {
+        /** This filter is documented in tests/data/hook-docs-canonical.php */
+        $selfFromTrait = apply_filters('canonical_trait_self_filter', null);
+        assertType('SzepeViktor\PHPStan\WordPress\Tests\CanonicalHookTraitUser', $selfFromTrait);
+    }
+}
+
 // Known constant string in dynamic hook name resolves to the exact canonical hook.
 $knownKind = 'user';
 /** This filter is documented in tests/data/hook-docs-canonical.php */

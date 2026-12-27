@@ -127,19 +127,44 @@ class HookDocBlock
             return null;
         }
 
+        return $this->resolveDocEntry($targetFile, $docEntry, $scope);
+    }
+
+    /**
+     * @param array{text: string, class: string|null, trait: string|null, function: string|null} $docEntry
+     */
+    private function resolveDocEntry(string $targetFile, array $docEntry, Scope $scope): ResolvedPhpDocBlock
+    {
+        $docFile = $targetFile;
+        $className = $docEntry['class'];
+        $traitName = $docEntry['trait'];
+        $functionName = $docEntry['function'];
+
+        // FileTypeMapper requires a non-null class name (from its declaring file) whenever a trait name is provided.
+        if ($traitName !== null && $className === null) {
+            $callerClass = $scope->isInClass() ? $scope->getClassReflection() : null;
+            if ($callerClass !== null && array_key_exists($traitName, $callerClass->getTraits(true))) {
+                $docFile = $scope->getFile();
+                $className = $callerClass->getName();
+            } else {
+                $traitName = null;
+                $functionName = null;
+            }
+        }
+
         $resolved = $this->fileTypeMapper->getResolvedPhpDoc(
-            $targetFile,
-            $docEntry['class'],
-            $docEntry['trait'],
-            $docEntry['function'],
+            $docFile,
+            $className,
+            $traitName,
+            $functionName,
             $docEntry['text']
         );
         if ($resolved->getPhpDocNodes() === [] && trim($docEntry['text']) !== '') {
             return $this->fileTypeMapper->getResolvedPhpDoc(
                 null,
-                $docEntry['class'],
-                $docEntry['trait'],
-                $docEntry['function'],
+                $className,
+                $traitName,
+                $functionName,
                 $docEntry['text']
             );
         }

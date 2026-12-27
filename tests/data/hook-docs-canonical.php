@@ -91,3 +91,23 @@ function triggerNamespacedCanonicalHook(CanonicalHookOwner $owner): void
      */
     apply_filters('canonical_namespaced_function_filter', $owner);
 }
+
+trait CanonicalHookTrait
+{
+    public function triggerTraitHooks(): void
+    {
+        /**
+         * Canonical filter inside a trait.
+         *
+         * @param string $value Filtered string.
+         */
+        apply_filters('canonical_trait_filter', 'ok');
+
+        /**
+         * Canonical filter inside a trait using self.
+         *
+         * @param self $instance Using class instance.
+         */
+        apply_filters('canonical_trait_self_filter', $this);
+    }
+}
