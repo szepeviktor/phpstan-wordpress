@@ -1,0 +1,17 @@
+name: Action smoke test
+
+on:
+  pull_request:
+  push:
+    branches:
+      - 2.x
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          paths: tests/action-fixture.php
+          level: '5'

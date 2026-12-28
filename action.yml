@@ -1,0 +1,49 @@
+name: PHPStan for WordPress
+description: Run PHPStan with WordPress extensions without changing the project's Composer configuration.
+
+inputs:
+  php-version:
+    description: PHP version used to run PHPStan.
+    default: '8.3'
+  paths:
+    description: Paths to analyze, one per line. Defaults to the repository root when no configuration is supplied.
+    default: ''
+  level:
+    description: PHPStan rule level.
+    default: '5'
+  configuration:
+    description: Optional PHPStan configuration file in the repository.
+    default: ''
+  autoload-file:
+    description: Optional project autoload file in the repository.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Set up PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: ${{ inputs.php-version }}
+        tools: composer:v2
+        coverage: none
+    - name: Install PHPStan for WordPress
+      shell: bash
+      run: |
+        set -euo pipefail
+        tool_dir="$(mktemp -d "${RUNNER_TEMP}/phpstan-wordpress.XXXXXX")"
+        composer init --working-dir="$tool_dir" --name=phpstan-wordpress/action --no-interaction
+        composer require --working-dir="$tool_dir" --no-interaction --no-progress --no-scripts --no-plugins 'szepeviktor/phpstan-wordpress:^2.0'
+        echo "PHPSTAN_WP_TOOLS=$tool_dir" >> "$GITHUB_ENV"
+    - name: Analyze WordPress code
+      shell: bash
+      env:
+        ACTION_PATHS: ${{ inputs.paths }}
+        ACTION_LEVEL: ${{ inputs.level }}
+        ACTION_CONFIGURATION: ${{ inputs.configuration }}
+        ACTION_AUTOLOAD_FILE: ${{ inputs.autoload-file }}
+      run: bash "${{ github.action_path }}/scripts/run-action.sh"
+
+branding:
+  icon: check-square
+  color: blue
