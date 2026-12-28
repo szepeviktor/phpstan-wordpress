@@ -42,6 +42,35 @@ composer require --dev szepeviktor/phpstan-wordpress
 
 If you also install [phpstan/extension-installer](https://github.com/phpstan/extension-installer) then you're all set!
 
+### GitHub Action
+
+To analyze a WordPress plugin or theme in GitHub Actions without changing its
+Composer configuration, use the separate
+[`phpstan-wordpress-action`](https://github.com/szepeviktor/phpstan-wordpress-action).
+Create `.github/workflows/phpstan.yml` in your project:
+
+```yaml
+name: PHPStan
+on: [push, pull_request]
+
+jobs:
+    phpstan:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v5
+            - uses: szepeviktor/phpstan-wordpress-action@v1
+              with:
+                  paths: |
+                      plugin.php
+                      inc/
+                  level: '5'
+```
+
+Replace `plugin.php` and `inc/` with paths in your project. The Action installs
+PHPStan, this extension, and WordPress stubs on the runner. For all available
+inputs, including PHP version, custom configuration, autoload file, and WordPress
+stubs version, see the [Action's usage guide](https://github.com/szepeviktor/phpstan-wordpress-action#readme).
+
 ### Manual Installation
 
 If you don't want to use `phpstan/extension-installer`, include `extension.neon` in your project's PHPStan config:
