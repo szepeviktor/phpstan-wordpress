@@ -55,7 +55,7 @@ jobs:
     phpstan:
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v5
             - uses: szepeviktor/phpstan-wordpress@2.x
               with:
                   paths: |
