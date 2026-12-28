@@ -125,6 +125,14 @@ class HookDocsRuleTest extends \PHPStan\Testing\RuleTestCase
                     'Expected 1 @param tags, found 2.',
                     23,
                 ],
+                [
+                    '@param stdClass $item does not accept actual type of parameter: \'not-an-object\'.',
+                    42,
+                ],
+                [
+                    '@param stdClass $item does not accept actual type of parameter: \'not-an-object\'.',
+                    54,
+                ],
             ]
         );
     }

@@ -24,21 +24,40 @@ final class HookDocsCollectorVisitor extends NodeVisitorAbstract
 {
     /**
      * @var array{
-     *     exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
-     *     patterns: list<array{
-     *         regex: non-falsy-string,
-     *         literal: non-empty-string,
-     *         entry: array{text: string, class: string|null, trait: string|null, function: string|null}
-     *     }>
+     *     action: array{
+     *         exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *         patterns: list<array{
+     *             regex: non-falsy-string,
+     *             literal: non-empty-string,
+     *             entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *         }>
+     *     },
+     *     filter: array{
+     *         exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *         patterns: list<array{
+     *             regex: non-falsy-string,
+     *             literal: non-empty-string,
+     *             entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *         }>
+     *     }
      * }
      */
     private array $docs = [
-        'exact' => [],
-        'patterns' => [],
+        'action' => [
+            'exact' => [],
+            'patterns' => [],
+        ],
+        'filter' => [
+            'exact' => [],
+            'patterns' => [],
+        ],
     ];
 
-    /** @var array<string, bool> */
-    private array $seen = [];
+    /** @var array{action: array<string, bool>, filter: array<string, bool>} */
+    private array $seen = [
+        'action' => [],
+        'filter' => [],
+    ];
 
     private string $namespace = '';
 
@@ -53,12 +72,22 @@ final class HookDocsCollectorVisitor extends NodeVisitorAbstract
 
     /**
      * @return array{
-     *     exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
-     *     patterns: list<array{
-     *         regex: non-falsy-string,
-     *         literal: non-empty-string,
-     *         entry: array{text: string, class: string|null, trait: string|null, function: string|null}
-     *     }>
+     *     action: array{
+     *         exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *         patterns: list<array{
+     *             regex: non-falsy-string,
+     *             literal: non-empty-string,
+     *             entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *         }>
+     *     },
+     *     filter: array{
+     *         exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *         patterns: list<array{
+     *             regex: non-falsy-string,
+     *             literal: non-empty-string,
+     *             entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *         }>
+     *     }
      * }
      */
     public function getDocs(): array
@@ -139,17 +168,19 @@ final class HookDocsCollectorVisitor extends NodeVisitorAbstract
             return;
         }
 
+        $hookType = $extracted['hookType'];
+
         if ($extracted['kind'] === 'exact') {
-            $this->docs['exact'][$extracted['key']] ??= $extracted['entry'];
+            $this->docs[$hookType]['exact'][$extracted['key']] ??= $extracted['entry'];
             return;
         }
 
-        if (isset($this->seen[$extracted['regex']])) {
+        if (isset($this->seen[$hookType][$extracted['regex']])) {
             return;
         }
 
-        $this->seen[$extracted['regex']] = true;
-        $this->docs['patterns'][] = [
+        $this->seen[$hookType][$extracted['regex']] = true;
+        $this->docs[$hookType]['patterns'][] = [
             'regex' => $extracted['regex'],
             'literal' => $extracted['literal'],
             'entry' => $extracted['entry'],

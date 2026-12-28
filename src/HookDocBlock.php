@@ -27,10 +27,13 @@ use PHPStan\Type\FileTypeMapper;
 
 class HookDocBlock
 {
-    private const HOOK_FUNCTIONS = [
+    private const FILTER_FUNCTIONS = [
         'apply_filters',
         'apply_filters_deprecated',
         'apply_filters_ref_array',
+    ];
+
+    private const ACTION_FUNCTIONS = [
         'do_action',
         'do_action_deprecated',
         'do_action_ref_array',
@@ -46,12 +49,22 @@ class HookDocBlock
 
     /**
      * @var array<string, array{
-     *     exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
-     *     patterns: list<array{
-     *         regex: non-falsy-string,
-     *         literal: non-empty-string,
-     *         entry: array{text: string, class: string|null, trait: string|null, function: string|null}
-     *     }>
+     *     action: array{
+     *         exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *         patterns: list<array{
+     *             regex: non-falsy-string,
+     *             literal: non-empty-string,
+     *             entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *         }>
+     *     },
+     *     filter: array{
+     *         exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *         patterns: list<array{
+     *             regex: non-falsy-string,
+     *             literal: non-empty-string,
+     *             entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *         }>
+     *     }
      * }>
      */
     private array $fileHookDocs = [];
@@ -112,6 +125,11 @@ class HookDocBlock
         string $referencePath,
         Scope $scope
     ): ?ResolvedPhpDocBlock {
+        $hookType = self::getHookType($functionCall);
+        if ($hookType === null) {
+            return null;
+        }
+
         $matcher = self::getHookNameMatcher($functionCall, $scope);
         if ($matcher === null) {
             return null;
@@ -122,12 +140,33 @@ class HookDocBlock
             return null;
         }
 
-        $docEntry = $this->findHookDoc($targetFile, $matcher);
+        $docEntry = $this->findHookDoc($targetFile, $hookType, $matcher);
         if ($docEntry === null) {
             return null;
         }
 
         return $this->resolveDocEntry($targetFile, $docEntry, $scope);
+    }
+
+    /**
+     * @return 'action'|'filter'|null
+     */
+    private static function getHookType(FuncCall $call): ?string
+    {
+        if (! ($call->name instanceof Name)) {
+            return null;
+        }
+
+        $name = strtolower($call->name->toString());
+        if (in_array($name, self::FILTER_FUNCTIONS, true)) {
+            return 'filter';
+        }
+
+        if (in_array($name, self::ACTION_FUNCTIONS, true)) {
+            return 'action';
+        }
+
+        return null;
     }
 
     /**
@@ -173,12 +212,13 @@ class HookDocBlock
     }
 
     /**
+     * @param 'action'|'filter' $hookType
      * @param array{kind: 'literal'|'pattern', value: string, literal: string} $matcher
      * @return array{text: string, class: string|null, trait: string|null, function: string|null}|null
      */
-    private function findHookDoc(string $file, array $matcher): ?array
+    private function findHookDoc(string $file, string $hookType, array $matcher): ?array
     {
-        $docs = $this->getHookDocs($file);
+        $docs = $this->getHookDocs($file)[$hookType];
 
         if ($matcher['kind'] === 'literal') {
             return self::matchLiteralHook($docs, $matcher['value']);
@@ -268,12 +308,22 @@ class HookDocBlock
 
     /**
      * @return array{
-     *     exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
-     *     patterns: list<array{
-     *         regex: non-falsy-string,
-     *         literal: non-empty-string,
-     *         entry: array{text: string, class: string|null, trait: string|null, function: string|null}
-     *     }>
+     *     action: array{
+     *         exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *         patterns: list<array{
+     *             regex: non-falsy-string,
+     *             literal: non-empty-string,
+     *             entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *         }>
+     *     },
+     *     filter: array{
+     *         exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *         patterns: list<array{
+     *             regex: non-falsy-string,
+     *             literal: non-empty-string,
+     *             entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *         }>
+     *     }
      * }
      */
     private function getHookDocs(string $file): array
@@ -287,19 +337,35 @@ class HookDocBlock
 
     /**
      * @return array{
-     *     exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
-     *     patterns: list<array{
-     *         regex: non-falsy-string,
-     *         literal: non-empty-string,
-     *         entry: array{text: string, class: string|null, trait: string|null, function: string|null}
-     *     }>
+     *     action: array{
+     *         exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *         patterns: list<array{
+     *             regex: non-falsy-string,
+     *             literal: non-empty-string,
+     *             entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *         }>
+     *     },
+     *     filter: array{
+     *         exact: array<string, array{text: string, class: string|null, trait: string|null, function: string|null}>,
+     *         patterns: list<array{
+     *             regex: non-falsy-string,
+     *             literal: non-empty-string,
+     *             entry: array{text: string, class: string|null, trait: string|null, function: string|null}
+     *         }>
+     *     }
      * }
      */
     private static function loadHookDocs(string $file): array
     {
         $empty = [
-            'exact' => [],
-            'patterns' => [],
+            'action' => [
+                'exact' => [],
+                'patterns' => [],
+            ],
+            'filter' => [
+                'exact' => [],
+                'patterns' => [],
+            ],
         ];
 
         if (! is_file($file) || ! is_readable($file)) {
@@ -338,10 +404,12 @@ class HookDocBlock
      *
      * @param array{class: string|null, trait: string|null, function: string|null} $context
      * @return array{
+     *     hookType: 'action'|'filter',
      *     kind: 'exact',
      *     key: string,
      *     entry: array{text: string, class: string|null, trait: string|null, function: string|null}
      * }|array{
+     *     hookType: 'action'|'filter',
      *     kind: 'pattern',
      *     regex: non-falsy-string,
      *     literal: non-empty-string,
@@ -350,7 +418,8 @@ class HookDocBlock
      */
     public static function extractCanonicalHookCall(FuncCall $call, array $context): ?array
     {
-        if (! ($call->name instanceof Name) || ! in_array($call->name->toString(), self::HOOK_FUNCTIONS, true)) {
+        $hookType = self::getHookType($call);
+        if ($hookType === null) {
             return null;
         }
 
@@ -370,6 +439,7 @@ class HookDocBlock
         $nameExpr = $args[0]->value;
         if ($nameExpr instanceof String_) {
             return [
+                'hookType' => $hookType,
                 'kind' => 'exact',
                 'key' => $nameExpr->value,
                 'entry' => $entry,
@@ -382,6 +452,7 @@ class HookDocBlock
         }
 
         return [
+            'hookType' => $hookType,
             'kind' => 'pattern',
             'regex' => $pattern['regex'],
             'literal' => $pattern['literal'],
